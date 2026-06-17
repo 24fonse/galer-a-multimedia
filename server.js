@@ -49,22 +49,17 @@ app.post('/api/multimedia',
   upload.fields([{ name: 'imagen' }, { name: 'audio' }]),
   async (req, res) => {
     try {
-      // Subir imagen a Cloudinary
       const imagenResult = await subirACloudinary(
         req.files['imagen'][0].buffer,
         { folder: 'galeria/imagenes', resource_type: 'image' }
       );
-
-      // Subir audio a Cloudinary
       const audioResult = await subirACloudinary(
         req.files['audio'][0].buffer,
         { folder: 'galeria/audios', resource_type: 'video' }
       );
-
       const tagsArray = req.body.tags
         ? req.body.tags.split(',').map(t => t.trim())
         : [];
-
       const nuevo = new Multimedia({
         titulo:      req.body.titulo,
         descripcion: req.body.descripcion,
@@ -72,7 +67,6 @@ app.post('/api/multimedia',
         audioUrl:    audioResult.secure_url,
         tags:        tagsArray,
       });
-
       await nuevo.save();
       res.redirect('/');
     } catch (err) {
@@ -93,18 +87,48 @@ app.get('/api/multimedia', async (req, res) => {
 });
 
 // UPDATE
-app.put('/api/multimedia/:id', async (req, res) => {
-  try {
-    const actualizado = await Multimedia.findByIdAndUpdate(
-      req.params.id,
-      { titulo: req.body.titulo, descripcion: req.body.descripcion },
-      { new: true }
-    );
-    res.json(actualizado);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
+app.put('/api/multimedia/:id',
+  upload.fields([{ name: 'imagen' }, { name: 'audio' }]),
+  async (req, res) => {
+    try {
+      const tagsArray = req.body.tags
+        ? req.body.tags.split(',').map(t => t.trim())
+        : [];
+
+      const cambios = {
+        titulo:      req.body.titulo,
+        descripcion: req.body.descripcion,
+        tags:        tagsArray
+      };
+
+      if (req.files && req.files['imagen']) {
+        const imagenResult = await subirACloudinary(
+          req.files['imagen'][0].buffer,
+          { folder: 'galeria/imagenes', resource_type: 'image' }
+        );
+        cambios.imagenUrl = imagenResult.secure_url;
+      }
+
+      if (req.files && req.files['audio']) {
+        const audioResult = await subirACloudinary(
+          req.files['audio'][0].buffer,
+          { folder: 'galeria/audios', resource_type: 'video' }
+        );
+        cambios.audioUrl = audioResult.secure_url;
+      }
+
+      const actualizado = await Multimedia.findByIdAndUpdate(
+        req.params.id,
+        cambios,
+        { new: true }
+      );
+      res.json(actualizado);
+    } catch (err) {
+      console.error('Error en UPDATE:', err);
+      res.status(500).json({ error: err.message });
+    }
   }
-});
+);
 
 // DELETE
 app.delete('/api/multimedia/:id', async (req, res) => {
